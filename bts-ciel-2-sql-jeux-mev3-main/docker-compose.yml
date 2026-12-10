@@ -1,0 +1,59 @@
+version: '3.8'
+
+services:
+  # Service MySQL
+  mysql:
+    image: mysql:8.0
+    container_name: tp_sql_mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: jeux
+      MYSQL_USER: student
+      MYSQL_PASSWORD: student
+    ports:
+      - "3306:3306"
+    volumes:
+      # Volume pour la persistance des données
+      - sql_mysql_data:/var/lib/mysql
+    networks:
+      - tp_sql_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Service Flask (optionnel - Phase 2)
+  flask:
+    build: ./flask-app
+    container_name: tp_sql_flask
+    restart: always
+    ports:
+      - "5000:5000"
+    volumes:
+      # Montage du code depuis l'hôte (bind mount)
+      - ./flask-app:/app
+    environment:
+      FLASK_APP: app.py
+      FLASK_ENV: development
+      MYSQL_HOST: mysql
+      MYSQL_USER: student
+      MYSQL_PASSWORD: student
+      MYSQL_DATABASE: jeux
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - tp_sql_network
+    command: flask run --host=0.0.0.0
+
+# Définition des volumes
+volumes:
+  sql_mysql_data:
+    driver: local
+
+# Définition du réseau
+networks:
+  tp_sql_network:
+    driver: bridge
